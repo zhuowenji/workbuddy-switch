@@ -218,7 +218,14 @@ jobs:
           BUNDLE_ROOT="target/${{ matrix.target }}/release/bundle"
           # cargo cache 会保留旧 NSIS/DMG/AppImage；不清理就会把 0.1.17 一类产物带进 Release。
           rm -rf "$BUNDLE_ROOT"
-          npm run tauri -- build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+          EXTRA_ARGS=()
+          if [ "${HAS_SIGNING_KEY}" != "true" ]; then
+            # 本地/自建仓库没有上游的 updater 签名密钥：显式关闭 updater 产物，
+            # 否则空密钥会让 tauri build 报 "failed to decode secret key"。
+            unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+            EXTRA_ARGS+=(--config '{"bundle":{"createUpdaterArtifacts":false}}')
+          fi
+          npm run tauri -- build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} "${EXTRA_ARGS[@]}"
           echo "bundle after build:"
           find "$BUNDLE_ROOT" -type f | sort || true
           if [ "${{ matrix.bundles }}" = "nsis" ]; then
